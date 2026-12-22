@@ -1,0 +1,897 @@
+{
+ "version": "1.0.0",
+ "kinds": [
+  "backend",
+  "frontend",
+  "test",
+  "migration",
+  "sql",
+  "config",
+  "script",
+  "other"
+ ],
+ "agents": {
+  "architecture-mapper": "Cartographie du projet",
+  "logic-auditor": "Logique, asynchronisme, erreurs, ressources, diagnostics d'outils",
+  "security-auditor": "Sécurité",
+  "data-contract-auditor": "Contrats d'API, base de données, migrations, intégrations",
+  "performance-auditor": "Performance",
+  "maintainability-auditor": "Règles du projet, architecture, duplication, code en dur, conventions, code mort, tests, i18n, a11y",
+  "regression-auditor": "Régressions et appelants",
+  "finding-verifier": "Vérification des candidats"
+ },
+ "checks": [
+  {
+   "id": "LOG-01",
+   "agent": "logic-auditor",
+   "category": "Logique",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "high",
+   "title": "Condition fausse, inversée ou incomplète",
+   "look_for": "Opérateur logique inversé, négation oubliée, branche else manquante, switch sans default, cas métier oublié, early return qui saute un traitement.",
+   "verify": "Dérouler la condition avec une entrée concrète de chaque branche."
+  },
+  {
+   "id": "LOG-02",
+   "agent": "logic-auditor",
+   "category": "Logique",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Cas limites non gérés",
+   "look_for": "null/undefined/None, tableau ou objet vide, 0, chaîne vide, valeurs négatives, max, doublons, unicode, fuseau horaire, date limite, premier/dernier élément.",
+   "verify": "Donner l'entrée limite exacte et le résultat obtenu."
+  },
+  {
+   "id": "LOG-03",
+   "agent": "logic-auditor",
+   "category": "Logique",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Off-by-one et bornes",
+   "look_for": "< vs <=, index de fin, pagination (offset/limit), slice/substring, boucles, intervalles de dates inclusifs/exclusifs.",
+   "verify": "Calculer à la main la première et la dernière itération."
+  },
+  {
+   "id": "LOG-04",
+   "agent": "logic-auditor",
+   "category": "Logique",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Comparaisons et conversions de type",
+   "look_for": "== vs ===, comparaison de chaînes numériques, parseInt sans base, float pour de l'argent, arrondis, truthy/falsy (0 et '' traités comme absents), dates comparées comme chaînes.",
+   "verify": "Montrer la valeur qui produit le mauvais résultat."
+  },
+  {
+   "id": "LOG-05",
+   "agent": "logic-auditor",
+   "category": "Logique",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "high",
+   "title": "Mutation et état partagé",
+   "look_for": "Mutation d'un paramètre, d'un objet partagé, d'une constante de module, d'un cache ; aliasing de tableaux ; variable globale modifiée par requête.",
+   "verify": "Identifier deux appels qui interfèrent."
+  },
+  {
+   "id": "LOG-06",
+   "agent": "logic-auditor",
+   "category": "Logique",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "high",
+   "title": "Règle métier mal implémentée",
+   "look_for": "Calcul (totaux, taxes, remises, durées, soldes) faux, ordre des opérations, unité incohérente (ms/s, centimes/euros), statut ou transition d'état interdite autorisée.",
+   "verify": "Recalculer un exemple chiffré."
+  },
+  {
+   "id": "ASY-01",
+   "agent": "logic-auditor",
+   "category": "Asynchronisme",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "high",
+   "title": "Promesse non attendue ou non gérée",
+   "look_for": "await manquant, promesse renvoyée non retournée, forEach avec async, .then sans catch, fire-and-forget qui perd l'erreur, callback appelé deux fois ou jamais.",
+   "verify": "Montrer le chemin où le résultat ou l'erreur est perdu."
+  },
+  {
+   "id": "ASY-02",
+   "agent": "logic-auditor",
+   "category": "Concurrence",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "migration",
+    "sql"
+   ],
+   "severity": "high",
+   "title": "Condition de course",
+   "look_for": "Lire-puis-écrire sans verrou ni contrainte, double soumission, compteur non atomique, vérification d'unicité applicative sans index unique, état UI mis à jour par une réponse obsolète.",
+   "verify": "Décrire l'entrelacement de deux exécutions qui produit l'incohérence."
+  },
+  {
+   "id": "ASY-03",
+   "agent": "logic-auditor",
+   "category": "Asynchronisme",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Timeouts, retries et annulation",
+   "look_for": "Appel externe sans timeout, retry sans limite ni backoff, retry d'une opération non idempotente, requête front non annulée au démontage ou au changement de filtre.",
+   "verify": "Indiquer l'appel et ce qui arrive si le service ne répond pas."
+  },
+  {
+   "id": "ERR-01",
+   "agent": "logic-auditor",
+   "category": "Gestion des erreurs",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "high",
+   "title": "Erreur avalée ou masquée",
+   "look_for": "catch vide, catch qui log et continue comme si de rien n'était, return null silencieux, erreur transformée en succès, finally qui écrase l'exception.",
+   "verify": "Montrer l'erreur d'origine et ce que voit l'appelant."
+  },
+  {
+   "id": "ERR-02",
+   "agent": "logic-auditor",
+   "category": "Gestion des erreurs",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Erreur mal propagée ou mal codée",
+   "look_for": "Code HTTP faux (200 sur erreur, 500 sur erreur client), message technique ou stack montré à l'utilisateur, contournement du gestionnaire d'erreurs centralisé du projet, type d'exception incohérent.",
+   "verify": "Comparer au gestionnaire d'erreurs du projet."
+  },
+  {
+   "id": "ERR-03",
+   "agent": "logic-auditor",
+   "category": "Gestion des erreurs",
+   "applies": [
+    "frontend"
+   ],
+   "severity": "medium",
+   "title": "États UI manquants",
+   "look_for": "Pas d'état chargement, vide ou erreur ; bouton non désactivé pendant l'envoi ; erreur réseau non affichée ; formulaire qui perd la saisie en cas d'échec.",
+   "verify": "Décrire l'écran obtenu quand l'API échoue ou renvoie une liste vide."
+  },
+  {
+   "id": "RES-01",
+   "agent": "logic-auditor",
+   "category": "Ressources",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "high",
+   "title": "Ressource non libérée",
+   "look_for": "Connexion BDD/transaction non relâchée sur le chemin d'erreur, fichier/stream non fermé, listener, setInterval, subscription ou observer non nettoyé, worker non arrêté.",
+   "verify": "Suivre le chemin d'erreur jusqu'à la libération."
+  },
+  {
+   "id": "RES-02",
+   "agent": "logic-auditor",
+   "category": "Ressources",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Fuite mémoire et croissance non bornée",
+   "look_for": "Cache, Map ou tableau global qui grossit sans limite, closure retenant de gros objets, accumulation dans une boucle longue.",
+   "verify": "Expliquer ce qui grossit et à quel rythme."
+  },
+  {
+   "id": "TOOL-01",
+   "agent": "logic-auditor",
+   "category": "Outils",
+   "applies": [
+    "*"
+   ],
+   "severity": "medium",
+   "title": "Diagnostics des outils",
+   "look_for": "Erreurs et avertissements de lint, de typage, de compilation ou de tests (voir tools/summary.json) qui concernent les fichiers du lot.",
+   "verify": "Citer la ligne du log de l'outil."
+  },
+  {
+   "id": "SEC-01",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "sql",
+    "migration"
+   ],
+   "severity": "critical",
+   "title": "Injection",
+   "look_for": "SQL/NoSQL par concaténation ou interpolation (raw, whereRaw, query templates), commande shell, chemin de fichier (path traversal), LDAP, XPath, template, désérialisation non sûre, eval/new Function.",
+   "verify": "Donner l'entrée d'attaque exacte et la requête produite."
+  },
+  {
+   "id": "SEC-02",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "frontend",
+    "backend"
+   ],
+   "severity": "critical",
+   "title": "XSS et injection côté client",
+   "look_for": "v-html, dangerouslySetInnerHTML, innerHTML, {!! !!}, |safe, href javascript:, URL de redirection non validée (open redirect), postMessage sans contrôle d'origine.",
+   "verify": "Donner la charge utile et l'endroit où elle s'exécute."
+  },
+  {
+   "id": "SEC-03",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend"
+   ],
+   "severity": "critical",
+   "title": "Authentification manquante",
+   "look_for": "Route, contrôleur, resolver, job ou websocket accessible sans authentification alors que les voisins l'exigent ; middleware oublié sur une nouvelle route.",
+   "verify": "Comparer à la déclaration des routes voisines."
+  },
+  {
+   "id": "SEC-04",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend",
+    "sql"
+   ],
+   "severity": "critical",
+   "title": "Autorisation et IDOR",
+   "look_for": "Ressource chargée par id sans vérifier propriétaire, tenant ou rôle (y compris listes, exports, compteurs, téléchargements) ; escalade de privilèges ; contrôle fait seulement côté front.",
+   "verify": "Donner la requête d'un utilisateur A qui lit ou modifie la ressource de B."
+  },
+  {
+   "id": "SEC-05",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend"
+   ],
+   "severity": "high",
+   "title": "Validation des entrées côté serveur",
+   "look_for": "Entrée non validée (type, format, longueur, plage, énumération), assignation de masse (fillable, spread de req.body), champs sensibles modifiables (role, owner_id, price).",
+   "verify": "Donner le corps de requête malveillant."
+  },
+  {
+   "id": "SEC-06",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "*"
+   ],
+   "severity": "critical",
+   "title": "Secrets et données sensibles",
+   "look_for": "Clé, mot de passe, token en dur ; secret loggué ; données personnelles ou hash renvoyés au client ; stack trace exposée ; secret dans le bundle front.",
+   "verify": "Citer la ligne ; ne jamais recopier la valeur du secret."
+  },
+  {
+   "id": "SEC-07",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend",
+    "config"
+   ],
+   "severity": "high",
+   "title": "Configuration HTTP et session",
+   "look_for": "CORS permissif avec credentials, CSRF absent sur formulaire à cookie, cookie sans HttpOnly/Secure/SameSite, en-têtes de sécurité retirés, JWT sans vérification de signature ou d'expiration, rate limit absent sur login/OTP.",
+   "verify": "Décrire l'attaque rendue possible."
+  },
+  {
+   "id": "SEC-08",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend"
+   ],
+   "severity": "high",
+   "title": "Upload et fichiers",
+   "look_for": "Type, taille, extension, nom non contrôlés ; fichier servi depuis un dossier exécutable ; chemin construit avec le nom fourni ; archive décompressée sans limite (zip bomb, zip slip).",
+   "verify": "Donner le fichier malveillant."
+  },
+  {
+   "id": "SEC-09",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend"
+   ],
+   "severity": "high",
+   "title": "SSRF et appels sortants",
+   "look_for": "URL fournie par l'utilisateur appelée par le serveur, webhook sans liste blanche, redirections suivies vers le réseau interne.",
+   "verify": "Donner l'URL d'attaque (ex. métadonnées cloud)."
+  },
+  {
+   "id": "SEC-10",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Cryptographie et aléa",
+   "look_for": "Math.random/rand pour un token, MD5/SHA1 pour un mot de passe, comparaison de secrets non constante, IV fixe, algorithme faible.",
+   "verify": "Nommer l'usage et l'attaque."
+  },
+  {
+   "id": "SEC-11",
+   "agent": "security-auditor",
+   "category": "Sécurité",
+   "applies": [
+    "config",
+    "backend"
+   ],
+   "severity": "medium",
+   "title": "Dépendances et configuration risquées",
+   "look_for": "Nouvelle dépendance abandonnée ou connue vulnérable, version non bornée, debug activé en production, mode permissif.",
+   "verify": "Citer le manifeste et la version."
+  },
+  {
+   "id": "API-01",
+   "agent": "data-contract-auditor",
+   "category": "Contrat API",
+   "applies": [
+    "backend",
+    "frontend"
+   ],
+   "severity": "high",
+   "title": "Contrat front ↔ back cassé",
+   "look_for": "Nom de champ, type, casse, format de date, enveloppe de réponse, code de statut ou route qui diffèrent entre l'appelant (front, autre service, client mobile) et l'implémentation.",
+   "verify": "Citer les deux côtés : l'appel et le handler."
+  },
+  {
+   "id": "API-02",
+   "agent": "data-contract-auditor",
+   "category": "Contrat API",
+   "applies": [
+    "backend"
+   ],
+   "severity": "high",
+   "title": "Changement incompatible d'API",
+   "look_for": "Champ supprimé ou renommé, type changé, paramètre devenu obligatoire, route déplacée, pagination modifiée, sans adapter tous les consommateurs.",
+   "verify": "Lister les consommateurs trouvés par recherche."
+  },
+  {
+   "id": "API-03",
+   "agent": "data-contract-auditor",
+   "category": "Contrat API",
+   "applies": [
+    "backend",
+    "frontend"
+   ],
+   "severity": "medium",
+   "title": "Validation incohérente entre couches",
+   "look_for": "Règle différente front / back / BDD (longueur, obligatoire, format, énumération), message d'erreur de validation non relié au champ.",
+   "verify": "Citer les trois règles."
+  },
+  {
+   "id": "DB-01",
+   "agent": "data-contract-auditor",
+   "category": "Base de données",
+   "applies": [
+    "backend",
+    "migration",
+    "sql"
+   ],
+   "severity": "high",
+   "title": "Transaction et atomicité",
+   "look_for": "Écritures multiples liées sans transaction, transaction trop large (appel HTTP dedans), commit partiel sur erreur, effet externe (email, paiement) avant commit.",
+   "verify": "Décrire l'état laissé si l'étape N échoue."
+  },
+  {
+   "id": "DB-02",
+   "agent": "data-contract-auditor",
+   "category": "Base de données",
+   "applies": [
+    "backend",
+    "migration",
+    "sql"
+   ],
+   "severity": "high",
+   "title": "Intégrité des données",
+   "look_for": "Clé étrangère, contrainte NOT NULL, UNIQUE ou CHECK absente là où le code la suppose ; suppression sans gérer les dépendants ; soft delete ignoré par une requête.",
+   "verify": "Donner la donnée invalide qui peut être insérée."
+  },
+  {
+   "id": "DB-03",
+   "agent": "data-contract-auditor",
+   "category": "Base de données",
+   "applies": [
+    "backend",
+    "migration",
+    "sql"
+   ],
+   "severity": "high",
+   "title": "Requête incorrecte",
+   "look_for": "Jointure qui duplique ou perd des lignes, GROUP BY incomplet, filtre manquant (tenant, statut, deleted_at), ORDER BY absent avant pagination, NULL mal géré dans un filtre ou un agrégat.",
+   "verify": "Donner le jeu de données qui produit le mauvais résultat."
+  },
+  {
+   "id": "MIG-01",
+   "agent": "data-contract-auditor",
+   "category": "Migration",
+   "applies": [
+    "migration",
+    "sql"
+   ],
+   "severity": "critical",
+   "title": "Migration dangereuse",
+   "look_for": "Migration commitée modifiée, perte de données (drop, changement de type), NOT NULL sans défaut sur table remplie, verrou long sur grosse table, down() absent ou faux, ordre de déploiement code/migration incompatible.",
+   "verify": "Décrire l'effet en production sur une table existante."
+  },
+  {
+   "id": "MIG-02",
+   "agent": "data-contract-auditor",
+   "category": "Migration",
+   "applies": [
+    "migration",
+    "sql",
+    "backend"
+   ],
+   "severity": "high",
+   "title": "Schéma et code désalignés",
+   "look_for": "Modèle, entité, DTO ou type qui ne correspond pas à la migration (nom, type, nullabilité, défaut) ; colonne utilisée mais jamais créée.",
+   "verify": "Citer la migration et le code."
+  },
+  {
+   "id": "INT-01",
+   "agent": "data-contract-auditor",
+   "category": "Intégration",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Sérialisation et formats",
+   "look_for": "Dates (UTC/locale, timestamp ms/s), décimaux, encodage, JSON BigInt, booléens '0'/'1', fuseau horaire entre front, back et BDD.",
+   "verify": "Donner la valeur qui se transforme mal."
+  },
+  {
+   "id": "INT-02",
+   "agent": "data-contract-auditor",
+   "category": "Intégration",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "high",
+   "title": "Idempotence et effets de bord externes",
+   "look_for": "Webhook, job, consommateur de file ou endpoint POST rejoué qui crée des doublons ; email/paiement envoyé deux fois ; absence de clé d'idempotence.",
+   "verify": "Décrire le rejeu."
+  },
+  {
+   "id": "INT-03",
+   "agent": "data-contract-auditor",
+   "category": "Intégration",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "config"
+   ],
+   "severity": "medium",
+   "title": "Configuration et environnements",
+   "look_for": "Variable d'environnement lue sans valeur par défaut ni validation, absente de .env.example, nom différent selon l'environnement, feature flag incohérent.",
+   "verify": "Citer la lecture et .env.example."
+  },
+  {
+   "id": "PERF-01",
+   "agent": "performance-auditor",
+   "category": "Performance",
+   "applies": [
+    "backend",
+    "frontend"
+   ],
+   "severity": "high",
+   "title": "N+1 et appels dans une boucle",
+   "look_for": "Requête BDD, appel HTTP ou lecture fichier dans une boucle ou un map, relation chargée paresseusement en boucle, appel API par ligne de tableau côté front.",
+   "verify": "Donner le nombre d'appels pour N éléments et un N réaliste."
+  },
+  {
+   "id": "PERF-02",
+   "agent": "performance-auditor",
+   "category": "Performance",
+   "applies": [
+    "backend",
+    "migration",
+    "sql"
+   ],
+   "severity": "high",
+   "title": "Requête non bornée ou coûteuse",
+   "look_for": "Collection qui grossit avec l'usage (toutes les factures, tous les clients, tous les logs d'une entreprise) lue sans pagination ni limite ; SELECT * sur grosse table ; filtre ou tri sans index probable ; LIKE '%x' ; fonction sur colonne indexée ; COUNT(*) répété. NE PAS signaler une sous-liste naturellement bornée d'une seule entité (lignes d'une facture, rôles d'un utilisateur) ni une lecture complète exigée par le calcul (total).",
+   "verify": "Justifier un volume réaliste (seeds, limites métier, doc) ; sans volume réaliste démontré, ce n'est pas un problème."
+  },
+  {
+   "id": "PERF-03",
+   "agent": "performance-auditor",
+   "category": "Performance",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Algorithme et calculs répétés",
+   "look_for": "Boucles imbriquées O(n²) évitables, recherche linéaire répétée (find dans une boucle), recalcul identique, regex compilée en boucle, sérialisation répétée.",
+   "verify": "Donner la complexité et la taille réaliste."
+  },
+  {
+   "id": "PERF-04",
+   "agent": "performance-auditor",
+   "category": "Performance",
+   "applies": [
+    "frontend"
+   ],
+   "severity": "medium",
+   "title": "Rendu front",
+   "look_for": "Re-renders inutiles (props objet recréées, clé instable, index comme key), liste longue sans virtualisation, watcher profond, calcul lourd dans le rendu, image non optimisée.",
+   "verify": "Décrire l'interaction qui déclenche le coût."
+  },
+  {
+   "id": "PERF-05",
+   "agent": "performance-auditor",
+   "category": "Performance",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "I/O bloquantes et mémoire",
+   "look_for": "Appel synchrone bloquant (readFileSync, sleep) sur un chemin de requête, chargement complet en mémoire d'un gros fichier ou d'une grosse table, absence de streaming.",
+   "verify": "Indiquer la taille qui fait tomber le service."
+  },
+  {
+   "id": "PERF-06",
+   "agent": "performance-auditor",
+   "category": "Performance",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "low",
+   "title": "Cache et réutilisation",
+   "look_for": "Cache absent alors que le projet en a un pour des cas similaires, cache sans invalidation (donnée périmée), cache sans clé de tenant (fuite entre clients).",
+   "verify": "Citer le cache existant du projet."
+  },
+  {
+   "id": "PERF-07",
+   "agent": "performance-auditor",
+   "category": "Performance",
+   "applies": [
+    "frontend",
+    "config"
+   ],
+   "severity": "low",
+   "title": "Poids du bundle",
+   "look_for": "Import complet d'une grosse bibliothèque, dépendance lourde ajoutée pour un besoin simple, absence de lazy loading sur une route lourde.",
+   "verify": "Citer l'import."
+  },
+  {
+   "id": "PRJ-01",
+   "agent": "maintainability-auditor",
+   "category": "Règles du projet",
+   "applies": [
+    "*"
+   ],
+   "severity": "high",
+   "title": "Règles et leçons du projet",
+   "look_for": "Chaque règle de CLAUDE.md du dépôt, .claude/rules/*.md, docs/ai/conventions.md, docs/ai/review-lessons.md et des project_rules de .review-gate/config.json, vérifiée sur chaque fichier.",
+   "verify": "Citer la règle violée et sa source."
+  },
+  {
+   "id": "ARCH-01",
+   "agent": "maintainability-auditor",
+   "category": "Architecture",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Responsabilités et couches",
+   "look_for": "Logique métier dans un contrôleur, une route, un composant UI ou une vue ; accès BDD hors de la couche prévue ; couche sautée par rapport au pattern du projet.",
+   "verify": "Citer le fichier de référence du projet qui montre la bonne couche."
+  },
+  {
+   "id": "ARCH-02",
+   "agent": "maintainability-auditor",
+   "category": "Architecture",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "medium",
+   "title": "Structure étrangère au projet",
+   "look_for": "Nouveau pattern, dossier, librairie ou style (state manager, client HTTP, ORM, utilitaire) alors que le projet a déjà son équivalent.",
+   "verify": "Citer l'équivalent existant."
+  },
+  {
+   "id": "ARCH-03",
+   "agent": "maintainability-auditor",
+   "category": "Architecture",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "low",
+   "title": "Complexité et couplage",
+   "look_for": "Fonction ou composant trop long, imbrication profonde, dépendance circulaire, couplage à des détails internes d'un autre module, paramètre booléen qui change le comportement.",
+   "verify": "Donner la mesure (lignes, niveaux, cycle)."
+  },
+  {
+   "id": "DUP-01",
+   "agent": "maintainability-auditor",
+   "category": "Duplication",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "sql"
+   ],
+   "severity": "medium",
+   "title": "Duplication d'un existant",
+   "look_for": "Fonction, composant, requête, constante, type ou validation qui existe déjà dans le projet ou une dépendance installée (chercher par intention et synonymes).",
+   "verify": "Citer l'existant et l'emplacement dupliqué."
+  },
+  {
+   "id": "DUP-02",
+   "agent": "maintainability-auditor",
+   "category": "Duplication",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "test",
+    "sql"
+   ],
+   "severity": "low",
+   "title": "Copier-coller interne",
+   "look_for": "Blocs identiques ou quasi identiques dans le périmètre.",
+   "verify": "Lister tous les emplacements et proposer le nom de la factorisation."
+  },
+  {
+   "id": "HARD-01",
+   "agent": "maintainability-auditor",
+   "category": "Code en dur",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "config"
+   ],
+   "severity": "medium",
+   "title": "Valeurs en dur",
+   "look_for": "URL, port, chemin, identifiant, email, montant, taux, délai, limite, nom de bucket ou de file, codé en dur au lieu de la configuration ou de la BDD.",
+   "verify": "Proposer la constante ou variable au nom conforme au projet."
+  },
+  {
+   "id": "HARD-02",
+   "agent": "maintainability-auditor",
+   "category": "Code en dur",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "low",
+   "title": "Nombres et chaînes magiques",
+   "look_for": "Littéral sans nom dont le sens n'est pas évident, statut ou rôle en chaîne libre alors qu'une énumération existe.",
+   "verify": "Proposer le nom."
+  },
+  {
+   "id": "CONV-01",
+   "agent": "maintainability-auditor",
+   "category": "Conventions",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "test"
+   ],
+   "severity": "low",
+   "title": "Conventions du projet",
+   "look_for": "Nommage, structure, emplacement, imports, format des réponses, typage, style de tests différents du fichier voisin de même type.",
+   "verify": "Citer le fichier voisin de référence."
+  },
+  {
+   "id": "DEAD-01",
+   "agent": "maintainability-auditor",
+   "category": "Code mort",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "test"
+   ],
+   "severity": "low",
+   "title": "Code mort et résidus",
+   "look_for": "Code inatteignable, variables/imports/paramètres inutilisés, code commenté, console.log/dd/var_dump/print de debug, TODO/FIXME ajoutés sans ticket, fichiers temporaires.",
+   "verify": "Citer la ligne."
+  },
+  {
+   "id": "OBS-01",
+   "agent": "maintainability-auditor",
+   "category": "Observabilité",
+   "applies": [
+    "backend",
+    "frontend",
+    "script"
+   ],
+   "severity": "low",
+   "title": "Journalisation",
+   "look_for": "Erreur non journalisée sur un chemin critique, log sans contexte (id, utilisateur), niveau de log faux, log bruyant dans une boucle, donnée sensible dans un log (sinon SEC-06).",
+   "verify": "Citer le chemin concerné."
+  },
+  {
+   "id": "TEST-01",
+   "agent": "maintainability-auditor",
+   "category": "Tests",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "test"
+   ],
+   "severity": "medium",
+   "title": "Tests manquants ou insuffisants",
+   "look_for": "Nouveau comportement ou correction sans test alors que le projet teste ce type de code ; cas limite principal non testé ; assertion absente ou trop faible.",
+   "verify": "Nommer le cas de test manquant."
+  },
+  {
+   "id": "TEST-02",
+   "agent": "maintainability-auditor",
+   "category": "Tests",
+   "applies": [
+    "test"
+   ],
+   "severity": "high",
+   "title": "Tests affaiblis ou non déterministes",
+   "look_for": "Test supprimé, skip/only, assertion retirée, mock qui teste le mock, dépendance à l'heure, à l'ordre ou au réseau, données partagées entre tests.",
+   "verify": "Citer la ligne et ce qui n'est plus vérifié."
+  },
+  {
+   "id": "I18N-01",
+   "agent": "maintainability-auditor",
+   "category": "i18n",
+   "applies": [
+    "frontend"
+   ],
+   "severity": "low",
+   "title": "Textes non externalisés",
+   "look_for": "Texte d'interface en dur alors que le projet utilise l'i18n ; clé de traduction absente d'une langue ; format de date/nombre non localisé.",
+   "verify": "Citer le mécanisme i18n du projet."
+  },
+  {
+   "id": "A11Y-01",
+   "agent": "maintainability-auditor",
+   "category": "Accessibilité",
+   "applies": [
+    "frontend"
+   ],
+   "severity": "low",
+   "title": "Accessibilité",
+   "look_for": "Image sans alt, bouton sans libellé, champ sans label, élément cliquable non focusable, contraste ou rôle ARIA faux.",
+   "verify": "Citer l'élément."
+  },
+  {
+   "id": "REG-01",
+   "agent": "regression-auditor",
+   "category": "Régression",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "sql",
+    "migration",
+    "config"
+   ],
+   "severity": "high",
+   "title": "Appelants impactés",
+   "look_for": "Signature, type de retour, valeur par défaut, exception, effet de bord ou ordre d'appel modifié : chaque appelant (recherche exhaustive) est-il encore correct ?",
+   "verify": "Lister les appelants trouvés et celui qui casse."
+  },
+  {
+   "id": "REG-02",
+   "agent": "regression-auditor",
+   "category": "Régression",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "sql",
+    "migration",
+    "config"
+   ],
+   "severity": "high",
+   "title": "Comportement existant modifié",
+   "look_for": "Comportement observable différent pour un cas qui fonctionnait (valeur renvoyée, tri, filtre, permission, message, statut) sans que la demande l'exige.",
+   "verify": "Comparer avant/après avec une entrée concrète."
+  },
+  {
+   "id": "REG-03",
+   "agent": "regression-auditor",
+   "category": "Régression",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "sql",
+    "migration",
+    "config",
+    "test"
+   ],
+   "severity": "high",
+   "title": "Éléments supprimés ou renommés",
+   "look_for": "Fichier, export, route, colonne, clé de config, événement ou classe CSS supprimé ou renommé encore référencé ailleurs (code, templates, tests, config, scripts, docs d'API).",
+   "verify": "Citer la référence restante."
+  },
+  {
+   "id": "REG-04",
+   "agent": "regression-auditor",
+   "category": "Régression",
+   "applies": [
+    "backend",
+    "frontend",
+    "script",
+    "sql",
+    "migration",
+    "config"
+   ],
+   "severity": "medium",
+   "title": "Effets de bord globaux",
+   "look_for": "Changement de configuration partagée, middleware global, style global, migration, cron, cache ou variable d'environnement qui affecte des modules hors du changement.",
+   "verify": "Citer un module affecté."
+  }
+ ]
+}

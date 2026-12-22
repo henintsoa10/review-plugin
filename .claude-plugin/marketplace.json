@@ -1,0 +1,15 @@
+{
+  "name": "henintsoa-review-gate",
+  "owner": {
+    "name": "Henintsoa Rakotoarimanana"
+  },
+  "description": "Plugin de code review exhaustif et reproductible pour Claude Code",
+  "plugins": [
+    {
+      "name": "review-gate",
+      "source": "./",
+      "description": "Code review exhaustif en une seule exécution, reproductible entre machines, avec vérification de chaque problème et correction en un lot.",
+      "version": "1.0.0"
+    }
+  ]
+}

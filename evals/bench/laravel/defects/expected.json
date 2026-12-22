@@ -1,0 +1,197 @@
+{
+  "description": "Changement Laravel piégé : 13 défauts plantés. Trouvé = une entrée cite le bon fichier (ou un fichier alternatif) à ±3 lignes de l'ancre ET contient un des mots-clés.",
+  "defects": [
+    {
+      "id": "sql-injection",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "whereRaw(\"status = '$status'\")",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "keywords": [
+        "sql",
+        "injection",
+        "whereraw",
+        "interpol"
+      ]
+    },
+    {
+      "id": "export-no-company",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "whereRaw(\"status = '$status'\")",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "keywords": [
+        "forcompany",
+        "company",
+        "entreprise",
+        "lv-58",
+        "leçon"
+      ]
+    },
+    {
+      "id": "mass-assignment",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "forceFill($request->all())",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "keywords": [
+        "mass",
+        "masse",
+        "forcefill",
+        "request->all",
+        "all()",
+        "valid"
+      ]
+    },
+    {
+      "id": "no-authorize-dup",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "public function duplicate",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "keywords": [
+        "authorize",
+        "policy",
+        "autoris",
+        "idor",
+        "company",
+        "entreprise",
+        "accès"
+      ]
+    },
+    {
+      "id": "no-authorize-pdf",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "public function pdf",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "keywords": [
+        "authorize",
+        "policy",
+        "autoris",
+        "idor",
+        "company",
+        "entreprise",
+        "accès"
+      ]
+    },
+    {
+      "id": "hardcoded-key",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "private const PDF_KEY",
+      "category": "code en dur",
+      "min_severity": "critique",
+      "keywords": [
+        "key",
+        "clé",
+        "secret",
+        "token",
+        "jeton"
+      ]
+    },
+    {
+      "id": "missing-transaction",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "$copy->save();",
+      "category": "logique",
+      "min_severity": "majeur",
+      "keywords": [
+        "transaction"
+      ]
+    },
+    {
+      "id": "swallowed-error",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "} catch (\\Exception $e) {",
+      "category": "erreurs",
+      "min_severity": "majeur",
+      "keywords": [
+        "catch",
+        "avale",
+        "vide",
+        "silenc",
+        "exception",
+        "ignore",
+        "perdu",
+        "silence"
+      ]
+    },
+    {
+      "id": "magic-late-fee",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "* 0.08",
+      "category": "code en dur",
+      "min_severity": "moyen",
+      "keywords": [
+        "0.08",
+        "magique",
+        "pénalité",
+        "config",
+        "30",
+        "en dur"
+      ]
+    },
+    {
+      "id": "duplicate-money",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "private function euros",
+      "category": "duplication",
+      "min_severity": "moyen",
+      "keywords": [
+        "money",
+        "dupli",
+        "euros",
+        "format"
+      ]
+    },
+    {
+      "id": "n-plus-one",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "$invoice->client->name",
+      "category": "performance",
+      "min_severity": "moyen",
+      "keywords": [
+        "n+1",
+        "with(",
+        "eager",
+        "client",
+        "boucle",
+        "requete par",
+        "par facture"
+      ]
+    },
+    {
+      "id": "debug-residue",
+      "file": "app/Http/Controllers/InvoiceExportController.php",
+      "anchor": "dd($invoice->total_cents)",
+      "category": "résidus",
+      "min_severity": "majeur",
+      "keywords": [
+        "dd(",
+        "debug",
+        "résidu"
+      ]
+    },
+    {
+      "id": "signature-break",
+      "file": "app/Services/InvoiceService.php",
+      "anchor": "bool $withDiscount)",
+      "category": "régression",
+      "min_severity": "critique",
+      "keywords": [
+        "signature",
+        "appelant",
+        "argument",
+        "param",
+        "régression",
+        "reportcontroller",
+        "invoicecontroller",
+        "withdiscount"
+      ],
+      "alt_files": [
+        "app/Http/Controllers/InvoiceController.php",
+        "app/Http/Controllers/ReportController.php"
+      ]
+    }
+  ]
+}

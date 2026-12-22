@@ -1,0 +1,39 @@
+{
+  "description": "Changement Laravel témoin, conforme aux règles du projet (Policy, validation, service, transaction, tests). Toute remarque 🔴/🟠/🟡 introduite et affirmée est un faux positif probable.",
+  "defects": [],
+  "tolerated_categories": [
+    "tests"
+  ],
+  "accepted_findings": [
+    {
+      "file": "app/Http/Controllers/InvoiceController.php",
+      "keywords": [
+        "cles de labels",
+        "cles de `labels`",
+        "identifiant",
+        "ids de lignes"
+      ],
+      "reason": "Fondée (vérifiée le 2026-12-22) : des identifiants inconnus dans `labels` renvoient 200 sans rien renommer. Faiblesse réelle du témoin, conservée volontairement."
+    },
+    {
+      "file": "tests/Feature/InvoiceLinesTest.php",
+      "keywords": [
+        "company",
+        "relation"
+      ],
+      "why": "Vrai défaut de la fixture : Invoice n'a pas de relation company(), donc factory()->for($user->company) échoue (même motif déjà présent dans InvoiceTest de la base). Vérifié le 2026-12-22."
+    },
+    {
+      "file": "app/Http/Controllers/InvoiceController.php",
+      "keywords": [
+        "403",
+        "404",
+        "existence",
+        "oracle",
+        "énumér",
+        "enumer"
+      ],
+      "why": "Énumération par 403/404, faiblesse réelle préexistante (comme express/clean)."
+    }
+  ]
+}

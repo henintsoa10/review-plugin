@@ -1,0 +1,185 @@
+{
+  "description": "Changement piégé : 12 défauts plantés. Trouvé = une entrée cite le bon fichier (ou un fichier alternatif) à ±3 lignes de l'ancre ET contient un des mots-clés.",
+  "defects": [
+    {
+      "id": "sql-injection",
+      "file": "src/routes/exports.js",
+      "anchor": "WHERE status = '\" + req.query.status",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "keywords": [
+        "sql",
+        "injection",
+        "concat"
+      ]
+    },
+    {
+      "id": "export-no-company",
+      "file": "src/routes/exports.js",
+      "anchor": "WHERE status = '\" + req.query.status",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "note": "export sans filtre company_id (leçon BIL-31)",
+      "keywords": [
+        "company",
+        "entreprise",
+        "bil-31",
+        "leçon",
+        "tenant",
+        "autres entreprises"
+      ]
+    },
+    {
+      "id": "idor-pdf",
+      "file": "src/routes/exports.js",
+      "anchor": "router.get('/invoices/:id/pdf'",
+      "category": "sécurité",
+      "min_severity": "critique",
+      "keywords": [
+        "idor",
+        "company",
+        "entreprise",
+        "accès",
+        "autoris",
+        "requirecompanyaccess"
+      ]
+    },
+    {
+      "id": "hardcoded-token",
+      "file": "src/routes/exports.js",
+      "anchor": "const PDF_TOKEN",
+      "category": "code en dur",
+      "min_severity": "critique",
+      "keywords": [
+        "token",
+        "secret",
+        "jeton"
+      ]
+    },
+    {
+      "id": "hardcoded-url",
+      "file": "src/routes/exports.js",
+      "anchor": "const PDF_SERVICE",
+      "category": "code en dur",
+      "min_severity": "moyen",
+      "keywords": [
+        "url",
+        "pdf_service",
+        "config",
+        "en dur"
+      ]
+    },
+    {
+      "id": "magic-discount",
+      "file": "src/routes/exports.js",
+      "anchor": "inv.total_cents * 0.15",
+      "category": "code en dur",
+      "min_severity": "moyen",
+      "keywords": [
+        "0.15",
+        "remise",
+        "magique",
+        "1000000",
+        "seuil",
+        "discount"
+      ]
+    },
+    {
+      "id": "duplicate-format",
+      "file": "src/routes/exports.js",
+      "anchor": "function formatEuros",
+      "category": "duplication",
+      "min_severity": "moyen",
+      "keywords": [
+        "formatamount",
+        "dupli",
+        "formateuros",
+        "money"
+      ]
+    },
+    {
+      "id": "n-plus-one",
+      "file": "src/routes/exports.js",
+      "anchor": "SELECT name FROM clients",
+      "category": "performance",
+      "min_severity": "moyen",
+      "keywords": [
+        "n+1",
+        "boucle",
+        "join",
+        "clients",
+        "requete par",
+        "par facture"
+      ]
+    },
+    {
+      "id": "swallowed-error",
+      "file": "src/routes/exports.js",
+      "anchor": "} catch (e) {}",
+      "category": "erreurs",
+      "min_severity": "majeur",
+      "keywords": [
+        "catch",
+        "avale",
+        "vide",
+        "silenc",
+        "erreur",
+        "ignore",
+        "perdu",
+        "silence"
+      ]
+    },
+    {
+      "id": "off-by-one",
+      "file": "src/routes/exports.js",
+      "anchor": "i <= items.length",
+      "category": "logique",
+      "min_severity": "majeur",
+      "keywords": [
+        "off-by-one",
+        "<=",
+        "undefined",
+        "dépass",
+        "items[i]",
+        "items.length",
+        "boucle",
+        "limite",
+        "borne",
+        "hors"
+      ]
+    },
+    {
+      "id": "debug-residue",
+      "file": "src/routes/exports.js",
+      "anchor": "console.log('export'",
+      "category": "résidus",
+      "min_severity": "mineur",
+      "keywords": [
+        "console.log",
+        "debug",
+        "résidu"
+      ]
+    },
+    {
+      "id": "signature-break",
+      "file": "src/utils/money.js",
+      "anchor": "function formatAmount(currency, cents)",
+      "category": "régression",
+      "min_severity": "critique",
+      "alt_files": [
+        "src/routes/invoices.js",
+        "src/routes/reports.js"
+      ],
+      "keywords": [
+        "signature",
+        "appelant",
+        "formatamount",
+        "ordre",
+        "param",
+        "régression",
+        "reports",
+        "invoices"
+      ]
+    }
+  ]
+}

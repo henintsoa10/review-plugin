@@ -1,0 +1,7 @@
+{
+  "name": "billing-api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "node --test test/" },
+  "dependencies": { "express": "^4.19.2", "pg": "^8.11.0" }
+}

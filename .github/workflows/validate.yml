@@ -1,0 +1,26 @@
+name: Validate plugin
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Valider le plugin
+        run: npx -y @anthropic-ai/claude-code plugin validate . --strict
+      - name: Vérifier les scripts
+        run: |
+          for f in tests/*.sh evals/*.sh; do bash -n "$f"; done
+          sudo apt-get install -y shellcheck >/dev/null
+          shellcheck -S error tests/*.sh evals/*.sh
+          python3 -m py_compile scripts/*.py evals/*.py
+      - name: Vérifier les fichiers JSON
+        run: for f in .claude-plugin/*.json hooks/hooks.json checks/catalog.json templates/config.json; do jq empty "$f"; done
+      - name: Tester le moteur et la garde
+        run: bash tests/run.sh

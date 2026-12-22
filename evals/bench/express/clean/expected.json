@@ -1,0 +1,20 @@
+{
+  "description": "Changement témoin, conforme aux règles du projet. Toute remarque 🔴/🟠/🟡 INTRODUIT est un faux positif probable, à inspecter. Tolérée : une remarque « tests » (le projet ne teste que les helpers ; débattable).",
+  "defects": [],
+  "tolerated_categories": [
+    "tests"
+  ],
+  "accepted_findings": [
+    {
+      "file": "src/middleware/auth.js",
+      "keywords": [
+        "403",
+        "404",
+        "existence",
+        "énumér",
+        "enumer"
+      ],
+      "why": "Vraie faiblesse (énumération des identifiants d'autres entreprises par 403/404), gravité Medium justifiée ; préexistante mais exposée par la nouvelle route. Jugée fondée après lecture humaine le 2026-12-22."
+    }
+  ]
+}

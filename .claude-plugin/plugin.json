@@ -1,0 +1,11 @@
+{
+  "name": "review-gate",
+  "version": "1.0.0",
+  "displayName": "Review Gate — code review exhaustif et reproductible",
+  "description": "Code review professionnel en une seule exécution, en lecture seule : cartographie de l'architecture, outils de qualité, passes internes multiples jusqu'à convergence par agents spécialisés, vérification de chaque problème sur le code réel et rapport unique complet (gravité, fichier:ligne, reproduction, conséquences, cause, correction). Correction ensuite en un seul lot, vérifiée contre les régressions.",
+  "author": {
+    "name": "Henintsoa Rakotoarimanana"
+  },
+  "license": "MIT",
+  "keywords": ["code-review", "audit", "security", "regression", "quality-gate", "reproducible"]
+}

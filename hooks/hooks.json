@@ -1,0 +1,13 @@
+{
+  "description": "review-gate : garde de lecture seule pendant un audit (verrou .review-gate/state/audit.lock).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/guard.py\"" }
+        ]
+      }
+    ]
+  }
+}

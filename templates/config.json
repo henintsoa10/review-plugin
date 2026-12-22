@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "scope": {
+    "exclude": [],
+    "include_docs": false
+  },
+  "layers": [],
+  "batching": {
+    "max_files": 12,
+    "max_lines": 2500
+  },
+  "passes": {
+    "min": 2,
+    "max": 4,
+    "converge_min_severity": "medium"
+  },
+  "checks": {
+    "disabled": [],
+    "severity_overrides": {}
+  },
+  "ignore": {
+    "paths": [],
+    "min_severity": "low"
+  },
+  "report": {
+    "preexisting": "separate"
+  },
+  "project_rules": [],
+  "tools": {
+    "auto": true,
+    "run_tests": false,
+    "timeout": 300,
+    "commands": []
+  },
+  "verification": {
+    "chunk_size": 10
+  },
+  "models": {
+    "auditors": "default",
+    "verifier": "default"
+  }
+}
