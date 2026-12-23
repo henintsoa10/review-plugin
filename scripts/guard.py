@@ -35,6 +35,12 @@ WRITERS_ALL = {"rm", "rmdir", "touch", "mkdir", "tee", "truncate", "chmod", "cho
 WRITERS_LAST = {"cp", "mv", "ln", "install", "rsync"}
 PREFIXES = {"sudo", "env", "time", "nice", "nohup", "xargs", "command", "exec", "timeout", "stdbuf"}
 SEPARATORS = {";", "&&", "||", "|", "&", "(", ")", "|&", "\n"}
+OPS = re.compile(r"&>>|&>|>>|>\||>&|<<<|<<|\|\||&&|\|&|[;&|()<>\n]")
+KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{"}
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+PKG_RUN = {"run", "run-script", "test", "exec", "list", "ls", "view", "why", "show", "outdated"}
+DB_WRITE = re.compile(r"migrate(:(?!status$).*)?|db:(seed|wipe)")
+CWD = None  # dossier courant de la session, fourni par le hook
 REDIRECTS = {">", ">>", "&>", "&>>", ">|"}
 INTERPRETERS = {"python", "python3", "node", "php", "ruby", "perl", "deno", "bun"}
 INLINE_WRITE = re.compile(r"open\([^)]*['\"][wax+]|write_text|write_bytes|writeFile|appendFile|createWriteStream|"
@@ -53,7 +59,7 @@ def block(msg, root):
 def real(path, root):
     path = os.path.expanduser(path)
     if not os.path.isabs(path):
-        path = os.path.join(root, path)
+        path = os.path.join(CWD or root, path)
     return os.path.realpath(path)
 
 
@@ -69,10 +75,13 @@ def under_runs(path, root):
 
 
 def segments(cmd):
-    lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>")
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()<>\n")
+    lex.whitespace = " \t\r"
     lex.whitespace_split = True
     lex.commenters = ""
-    tokens = list(lex)
+    tokens = []
+    for t in lex:  # « ); » arrive en un seul jeton : le redécouper en opérateurs
+        tokens.extend(OPS.findall(t) if t and all(c in ";&|()<>\n" for c in t) else [t])
     seg, out = [], []
     for t in tokens:
         if t in SEPARATORS:
@@ -86,7 +95,64 @@ def segments(cmd):
     return out
 
 
+def normalize(cmd):
+    """Comme le shell : supprime les continuations de ligne et les commentaires, hors guillemets."""
+    out, i, quote = [], 0, ""
+    while i < len(cmd):
+        c = cmd[i]
+        if c == "\\" and quote != "'":
+            if cmd[i + 1:i + 2] != "\n":
+                out.append(cmd[i:i + 2])
+            i += 2
+            continue
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (not out or out[-1][-1] in " \t\n;&|()"):
+            while i < len(cmd) and cmd[i] != "\n":
+                i += 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def substitutions(cmd):
+    """Contenu des `…` et $(…) exécutés par le shell (donc hors apostrophes)."""
+    out, i, dq = [], 0, False
+    while i < len(cmd):
+        c = cmd[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == '"':
+            dq = not dq
+        elif c == "'" and not dq:
+            i = cmd.find("'", i + 1)
+            if i < 0:
+                break
+        elif c == "`":
+            end = cmd.find("`", i + 1)
+            if end < 0:
+                break
+            out.append(cmd[i + 1:end])
+            i = end
+        elif cmd.startswith("$(", i) and not cmd.startswith("$((", i):
+            depth, end = 1, i + 2
+            while end < len(cmd) and depth:
+                depth += {"(": 1, ")": -1}.get(cmd[end], 0)
+                end += 1
+            out.append(cmd[i + 2:end - 1] if not depth else cmd[i + 2:])
+            i = end - 1
+        i += 1
+    return out
+
+
 def check_bash(cmd, root):
+    cmd = normalize(cmd)
+    for inner in substitutions(cmd):
+        check_bash(inner, root)
     try:
         segs = segments(cmd)
     except ValueError as e:
@@ -115,15 +181,24 @@ def check_bash(cmd, root):
         for w in words:
             if is_secret(w):
                 block(f"fichier de secrets cité ({w}) : {cmd}", root)
-        while words and (words[0] in PREFIXES or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
+        while words and (words[0] in PREFIXES or words[0] in KEYWORDS or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0])):
             prefix = words.pop(0)
             if prefix == "timeout" and words and re.fullmatch(r"[\d.]+[smhd]?", words[0]):
                 words.pop(0)
-            while prefix in PREFIXES and words and words[0].startswith("-"):
+            while prefix in PREFIXES and words and re.match(r"-|\d+$|\{\}$", words[0]):
                 words.pop(0)
         if not words:
             continue
         name, args = os.path.basename(words[0]), words[1:]
+        if name == "eval":
+            check_bash(" ".join(args), root)
+        if name in SHELLS:
+            k = next((n for n, a in enumerate(args) if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", a)), None)
+            if k is not None:
+                script = next((a for a in args[k + 1:] if not a.startswith("-")), "")
+                check_bash(script, root)
+        if name in ("python", "python3") and args[:2] == ["-m", "pip"]:
+            name, args = "pip", args[2:]
         if name == "git":
             j = 0
             while j < len(args) and args[j].startswith("-"):
@@ -144,6 +219,8 @@ def check_bash(cmd, root):
                 block(f"git {sub} modifie le dépôt : {cmd}", root)
         if any(a in ("--fix", "--write", "--fix-dry-run=false") or a.startswith("--fix=") for a in args):
             block(f"option qui réécrit des fichiers : {cmd}", root)
+        if "-w" in args and any(os.path.basename(w) == "prettier" for w in words):
+            block(f"prettier réécrit des fichiers : {cmd}", root)
         if name == "sed" and any(a == "--in-place" or a.startswith("--in-place=") or re.fullmatch(r"-[a-zA-Z]*i.*", a) for a in args):
             block(f"sed en place : {cmd}", root)
         if name == "perl" and any(re.fullmatch(r"-[a-zA-Z]*i.*", a) for a in args):
@@ -151,9 +228,10 @@ def check_bash(cmd, root):
         if name == "find" and any(a in ("-delete", "-exec", "-execdir", "-ok", "-fprint", "-fls") for a in args):
             if "-delete" in args or any(x in args for x in ("rm", "mv", "sed", "tee")) or any(a in ("-fprint", "-fls") for a in args):
                 block(f"find qui modifie des fichiers : {cmd}", root)
-        if name in PKG and args and args[0] in PKG_WRITE:
-            block(f"{name} {args[0]} modifie les dépendances : {cmd}", root)
-        if name in ("php", "python", "python3") and args[:2] in (["artisan", "migrate"], ["manage.py", "migrate"]) \
+        verbs = [a for a in args if not a.startswith("-")][:2]
+        if name in PKG and verbs and verbs[0] not in PKG_RUN and any(v in PKG_WRITE for v in verbs):
+            block(f"{name} {' '.join(verbs)} modifie les dépendances : {cmd}", root)
+        if any(os.path.basename(w) in ("artisan", "manage.py") for w in words) and any(DB_WRITE.fullmatch(a) for a in args) \
                 or (name in ("npx", "prisma") and "migrate" in args) or (name == "prisma" and args[:2] == ["db", "push"]):
             block(f"migration de base de données : {cmd}", root)
         if name in INTERPRETERS and any(a in ("-c", "-e", "-r", "--eval", "-p") for a in args) and INLINE_WRITE.search(" ".join(args)):
@@ -174,12 +252,30 @@ def check_bash(cmd, root):
                     block(f"{name} vers {p} hors de .review-gate/runs/ : {cmd}", root)
 
 
+def find_root(*starts):
+    """Dossier verrouillé le plus proche en remontant : l'audit verrouille la racine du dépôt git."""
+    for start in filter(None, starts):
+        p = os.path.realpath(start)
+        while True:
+            if os.path.isfile(os.path.join(p, ".review-gate", "state", "audit.lock")):
+                return p
+            if os.path.dirname(p) == p:
+                break
+            p = os.path.dirname(p)
+    return None
+
+
 def main():
-    raw = sys.stdin.read()
-    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-    lock = os.path.join(root, ".review-gate", "state", "audit.lock")
-    if not os.path.isfile(lock):
+    global CWD
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError:
+        data = None
+    CWD = (data or {}).get("cwd")
+    root = find_root(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd(), CWD)
+    if not root:
         return 0
+    lock = os.path.join(root, ".review-gate", "state", "audit.lock")
     try:
         stamp = int(open(lock, encoding="utf-8").read().split()[0])
     except (OSError, ValueError, IndexError):
@@ -187,9 +283,7 @@ def main():
     if time.time() - stamp > LOCK_MAX_AGE:
         print("review-gate : verrou d'audit de plus de 6 h ignoré (audit abandonné ?).", file=sys.stderr)
         return 0
-    try:
-        data = json.loads(raw or "{}")
-    except json.JSONDecodeError:
+    if data is None:
         block("entrée du hook illisible", root)
     tool, inp = data.get("tool_name", ""), data.get("tool_input") or {}
     if tool in ("Read", "Grep", "Glob"):

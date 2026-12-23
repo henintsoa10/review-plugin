@@ -1,7 +1,7 @@
 ---
 name: audit
 description: Code review exhaustif et reproductible en une seule exécution, en lecture seule — cartographie de l'architecture, outils (lint, types), passes internes multiples jusqu'à convergence par agents spécialisés (logique, sécurité, contrats et BDD, performance, maintenabilité, régressions), vérification de chaque problème sur le code réel, puis UN rapport final complet (gravité, fichier:ligne, reproduction, conséquences, cause, correction). À utiliser après le développement et l'auto-review DevFlow, avant la review humaine ou la fusion.
-argument-hint: "[chemins… | --base <ref> | --all] [--quick] [--passes N] [--model opus|sonnet|haiku] [points d'attention]"
+argument-hint: "[chemins… | --base <ref> | --all] [--solo] [--quick] [--passes N] [--model opus|sonnet|haiku] [points d'attention]"
 ---
 
 # Audit review-gate
@@ -21,15 +21,17 @@ Règles absolues :
   `${CLAUDE_PLUGIN_ROOT}/rules/standard.md` section 1.
 
 `RG` désigne : `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rg.py"`.
+Lance-la telle quelle, une commande par appel (sans `cd`, `;` ni `echo` autour : cela provoque des refus de permission) ;
+elle trouve seule la racine du projet.
 
 ## 1. Démarrer
 
-Traduis les arguments : chemins → arguments positionnels ; `--base <ref>`, `--all`, `--quick`,
+Traduis les arguments : chemins → arguments positionnels ; `--base <ref>`, `--all`, `--solo`, `--quick`,
 `--passes N`, `--model <m>` tels quels ; le texte restant → `--focus "<texte>"`. Sans argument : le travail en
 cours (branche + non commité + non suivi).
 
 ```
-RG start --root "$CLAUDE_PROJECT_DIR" <arguments traduits>
+RG start <arguments traduits>
 ```
 Note `RUN_DIR` et les lignes `JOB …` (tâches de la passe 1). Code 3 = périmètre vide : dis-le en une
 ligne et arrête-toi. Code 2 = erreur (configuration invalide, audit déjà en cours…) : rapporte le
@@ -39,6 +41,9 @@ Le verrou d'audit est posé : le hook bloque toute modification du projet jusqu'
 **Modèle des agents** : une ligne de tâche (`JOB`, `CHUNK`, `CONSOLIDATE_JOB`, `CHECK_JOB`, `DELTA_JOB`)
 qui se termine par `MODEL=<m>` se lance avec le paramètre `model: <m>` de l'outil Agent ; sans `MODEL=`,
 n'en passe aucun.
+
+**Si `start` affiche `EXECUTION=solo`** : n'utilise **jamais** l'outil Agent. Lis
+`${CLAUDE_PLUGIN_ROOT}/rules/solo.md` et suis-le à la place des étapes 2 à 5, puis reprends à l'étape 6.
 
 ## 2. Outils et cartographie (en parallèle, dans un seul message)
 
@@ -102,7 +107,7 @@ menée au bout après 2 relances : le rapport l'indique alors « NON VÉRIFIÉ �
 
 ## 6. Lever le verrou
 
-`RG end --root "$CLAUDE_PROJECT_DIR"` — **toujours**, y compris après une erreur ou un arrêt.
+`RG end` — **toujours**, y compris après une erreur ou un arrêt.
 
 ## 7. Réponse finale (la seule)
 

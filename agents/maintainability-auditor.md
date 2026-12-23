@@ -23,7 +23,7 @@ ton catalogue seulement s'il en fait partie ; sinon ignore-le.
 1. Lis `PLUGIN/rules/standard.md` puis la section de ta stratégie dans `PLUGIN/rules/strategies.md`.
 2. Lis `RUN_DIR/plan.json` : fichiers du lot `BATCH`, leur type (`kind`), leurs lignes modifiées
    (`changed`), et tes contrôles : `check_sets["maintainability-auditor"][kind]`. Lis la définition de chaque
-   contrôle dans `RUN_DIR/checks.json` (`look_for`, `verify`, `severity`).
+   contrôle dans `RUN_DIR/checks-maintainability-auditor.json` (`look_for`, `verify`, `severity`).
 3. Lis `RUN_DIR/map.md` (architecture, conventions, fichiers de référence, liens entre modules).
    S'il existe, lis `.review-gate/architecture.md`.
 4. Applique ta stratégie à **tous** les fichiers du lot et **tous** tes contrôles.

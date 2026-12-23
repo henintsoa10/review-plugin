@@ -28,7 +28,7 @@ Mode init : `PLUGIN`, `MODE=init`, `OUTPUT` (= `.review-gate/architecture.md`).
 4. Pour chaque type de fichier du périmètre (contrôleur, service, route, composant, store,
    modèle, migration, test…), choisis **un fichier de référence** existant hors périmètre qui
    montre le pattern du projet.
-5. Mode audit : pour chaque fichier de `RUN_DIR/plan.json`, liste ses appelants et appelés
+5. Mode audit (le diff est dans `RUN_DIR/diff.patch`) : pour chaque fichier de `RUN_DIR/plan.json`, liste ses appelants et appelés
    (recherche du nom des exports, routes et tables), et le chemin front → API → service → BDD
    quand il existe.
 

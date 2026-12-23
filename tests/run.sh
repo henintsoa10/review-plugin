@@ -427,7 +427,77 @@ $RG lock --root "$P" >/dev/null
 check "python -c qui écrit refusé"   '[ "$(gd2 "python3 -c \"open('"'"'src/a.js'"'"','"'"'w'"'"').write('"'"'x'"'"')\"")" = 2 ]'
 check "node -e writeFileSync refusé" '[ "$(gd2 "node -e \"require('"'"'fs'"'"').writeFileSync('"'"'a'"'"','"'"'b'"'"')\"")" = 2 ]'
 check "python -c pur autorisé"       '[ "$(gd2 "python3 -c \"print(int('"'"'08'"'"', 10))\"")" = 0 ]'
+while IFS= read -r c; do
+  c=$(printf '%b' "$c"); check "contournement refusé : $(printf '%s' "$c" | tr '\n' '~')" '[ "$(gd2 "$c")" = 2 ]'
+done <<'CASES'
+ls\nrm src/a.js
+git status\ngit checkout main
+(ls);rm src/a.js
+bash -c 'rm src/a.js'
+sh -lc 'git reset --hard'
+eval 'rm src/a.js'
+echo `rm src/a.js`
+echo "$(rm src/a.js)"
+if true; then rm src/a.js; fi
+ls | xargs -n 1 rm src/a.js
+npx prettier -w src
+npm --prefix . install
+php artisan migrate:fresh
+r\\\nm src/a.js
+ls # l'un\nrm src/a.js\n# l'autre
+CASES
+while IFS= read -r c; do
+  c=$(printf '%b' "$c"); check "lecture autorisée : $(printf '%s' "$c" | tr '\n' '~')" '[ "$(gd2 "$c")" = 0 ]'
+done <<'CASES'
+ls src\ngit status 2>&1 | head
+for f in src/*; do wc -l $f; done
+bash -c 'git diff | head'
+echo "$(git rev-parse HEAD)"
+php artisan migrate:status
+npm run lint
+ls src # l'appel
+grep -n '#x' src/a.js
+CASES
 $RG end --root "$P" >/dev/null
+
+# ------------------------------------------------------------------ sous-dossier, outils, nouveaux fichiers
+echo "sous-dossier"
+M="$TMP/mono"; mkdir -p "$M/app"; git -C "$M" init -q -b main
+echo 'x = 1' > "$M/app/a.py"; git -C "$M" add -A
+git -C "$M" -c user.name=t -c user.email=t@example.invalid commit -q -m base
+echo 'x = 2' > "$M/app/a.py"
+OUT=$(cd "$M/app" && $RG start --root "" 2>&1); MR=$(printf '%s\n' "$OUT" | sed -n 's/^RUN_DIR=//p')
+check "audit depuis un sous-dossier : fichier trouvé" '[ "$(jq -r ".files[0].path" "$MR/plan.json")" = app/a.py ]'
+CODE=$(jq -n --arg v "$M/app/a.py" '{tool_name:"Edit",tool_input:{file_path:$v}}' | CLAUDE_PROJECT_DIR="$M/app" python3 "$ROOT/scripts/guard.py" 2>/dev/null; echo $?)
+check "garde active depuis un sous-dossier" '[ "$CODE" = 2 ]'
+$RG tools "$MR" >/dev/null 2>&1
+check "py_compile n'écrit pas dans le projet" '[ ! -e "$M/app/__pycache__" ]'
+check "diff fourni aux agents" 'grep -q "^+x = 2" "$MR/diff.patch"'
+check "contrôles par auditeur : seulement les siens" 'jq -e "length > 0 and all(.[]; .agent == \"security-auditor\")" "$MR/checks-security-auditor.json" >/dev/null'
+REGF="$MR/findings/p1-regression-auditor-ALL.json"
+echo 'print(1 + 1)' > "$M/app/b.py"
+jq -n '{files_read:{"app/a.py":"x = 2"},coverage:{"app/a.py":{"REG-01":"finding","REG-02":"ok","REG-03":"ok","REG-04":"ok"}},agent:"regression-auditor",batch:"ALL",pass:1,
+  findings:[{check:"REG-01",file:"app/b.py",line:1,severity:"high",title:"t",description:"d",reproduction:"r",consequences:"c",cause:"k",fix:"f",evidence:"print(1 + 1)"}]}' > "$REGF"
+check "régression sur un appelant hors du lot acceptée" '$RG validate "$REGF" | grep -qx VALIDE'
+jq '.findings=[]' "$REGF" > "$REGF.x"; mv "$REGF.x" "$REGF"
+check "régression annoncée sans problème refusée" '! $RG validate "$REGF" | grep -qx VALIDE'
+rm "$M/app/b.py"
+(cd "$M/app" && $RG end --root "") >/dev/null
+OUT=$(cd "$M/app" && $RG start --root "" a.py 2>&1); MP=$(printf '%s\n' "$OUT" | sed -n 's/^RUN_DIR=//p')
+check "chemin relatif au sous-dossier" '[ "$(jq -r ".files[0].path" "$MP/plan.json")" = app/a.py ]'
+(cd "$M/app" && $RG end --root "") >/dev/null
+OUT=$($RG start --root "$M" --solo 2>&1); MS=$(printf '%s\n' "$OUT" | sed -n 's/^RUN_DIR=//p')
+check "solo : une seule tâche, aucun agent" '[ "$(printf "%s\n" "$OUT" | grep -c "^SOLO_JOB")" = 1 ] && ! printf "%s\n" "$OUT" | grep -q "^JOB"'
+check "solo : tous les domaines couverts" '[ "$(jq -r "[.[].agent] | unique | length" "$MS/checks-solo-auditor.json")" = 6 ]'
+jq '{files_read:{"app/a.py":"x = 2"},findings:[],agent:"solo-auditor",batch:"B01",pass:1,coverage:{"app/a.py":(.check_sets["solo-auditor"].backend | map({(.):"ok"}) | add)}}' "$MS/plan.json" > "$MS/findings/p1-solo-auditor-B01.json"
+check "solo : couverture complète" '$RG coverage "$MS" --pass 1 | grep -q "COVERAGE=COMPLETE"'
+check "solo : une passe sans problème converge" '$RG merge "$MS" | grep -q "STOP=CONVERGED"'
+$RG end --root "$M" >/dev/null
+echo '{"convergence":{"decision":"STOP=CONVERGED"},"findings":[{"id":"RG-001","severity":"high","origin":"introduced"}]}' > "$MR/report.json"
+$RG fix-start "$MR" >/dev/null; echo 'nouveau_contenu = 1' > "$M/app/new.py"
+OUT=$($RG fix-plan "$MR" 2>&1); LOOP=$(printf '%s\n' "$OUT" | sed -n 's/^LOOP_DIR=//p')
+check "nouveau fichier présent dans le diff de correction" 'bash -c "$(jq -r .diff_command "$LOOP/plan.json")" | grep -q "+nouveau_contenu"'
+$RG end --root "$M" >/dev/null
 
 # ------------------------------------------------------------------ banc : stabilité
 echo "banc"

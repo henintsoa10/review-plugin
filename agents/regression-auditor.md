@@ -18,9 +18,10 @@ Mode correction : `PLUGIN`, `RUN_DIR`, `LOOP_DIR`, `MODE=fix-delta`, `OUTPUT`.
 ## Procédure
 
 1. Lis `PLUGIN/rules/standard.md`, la section de ta stratégie (`STRATEGY`) dans
-   `PLUGIN/rules/strategies.md` (en mode audit), `RUN_DIR/plan.json`, `RUN_DIR/checks.json`, `RUN_DIR/map.md`.
+   `PLUGIN/rules/strategies.md` (en mode audit), `RUN_DIR/plan.json`, `RUN_DIR/map.md` et tes contrôles :
+   `RUN_DIR/checks-regression-auditor.json` (mode correction : `RUN_DIR/checks.json`).
 2. Obtiens le diff :
-   - mode audit : `git diff -M <plan.base>` pour les fichiers du plan ; lis en entier les fichiers
+   - mode audit : lis `RUN_DIR/diff.patch` (déjà calculé) ; lis en entier les fichiers
      `added`/`untracked` ; les listes `deleted` et `renamed_from` du plan (anciens chemins encore
      importés ailleurs ?) sont à couvrir aussi ;
    - mode correction : la commande `diff_command` de `LOOP_DIR/plan.json`.

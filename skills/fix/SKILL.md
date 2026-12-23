@@ -21,7 +21,7 @@ n'en passe aucun.
 
 ## 1. Sélection
 
-- Run : l'argument « dossier du run » s'il est donné, sinon `RG latest --root "$CLAUDE_PROJECT_DIR"`.
+- Run : l'argument « dossier du run » s'il est donné, sinon `RG latest`.
 - `RG fix-start RUN_DIR [--skip …] [--min …] [--include-preexisting] [--accept-incomplete]`.
   Code 5 = audit non convergé (ex. `--quick`) : recopie le message et arrête-toi, sauf si
   l'utilisateur a passé `--accept-incomplete`.
@@ -58,6 +58,8 @@ Applique l'ensemble du plan. Ajoute ou adapte les tests quand le projet teste ce
    modifications, puis relance.
 2. `RG fix-plan RUN_DIR` → `LOOP_DIR`, les fichiers modifiés et des lignes `CHECK_JOB` / `DELTA_JOB`
    (le verrou est reposé : plus aucune modification jusqu'à `RG fix-finalize`).
+   **Si `fix-start` a affiché `EXECUTION=solo`** : n'utilise jamais l'outil Agent ; fais toi-même ces
+   contrôles selon `${CLAUDE_PLUGIN_ROOT}/rules/solo.md` (section Corrections), puis passe au point 4.
 3. En parallèle, dans un seul message :
    - un `review-gate:finding-verifier` par ligne `CHECK_JOB IDS=… OUTPUT=…` :
      ```
@@ -78,7 +80,7 @@ Applique l'ensemble du plan. Ajoute ou adapte les tests quand le projet teste ce
 - `DECISION: STOP=DONE` ou `STOP=REMAINING` → étape 6. **Plus aucune modification du code après
   cette décision**, même pour un problème restant, partiel ou « à vérifier » : il est listé dans la
   réponse, jamais corrigé hors boucle (une correction non vérifiée est exactement ce que ce plugin évite).
-- En cas d'erreur ou d'arrêt : `RG end --root "$CLAUDE_PROJECT_DIR"` pour lever le verrou.
+- En cas d'erreur ou d'arrêt : `RG end` pour lever le verrou.
 
 ## 6. Réponse finale (la seule)
 
