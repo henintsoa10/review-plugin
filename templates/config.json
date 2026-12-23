@@ -35,6 +35,7 @@
   "verification": {
     "chunk_size": 10
   },
+  "execution": "agents",
   "models": {
     "auditors": "default",
     "verifier": "default"

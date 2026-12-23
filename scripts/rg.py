@@ -36,6 +36,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -75,7 +76,10 @@ DEFAULT_CONFIG = {
     "verification": {"chunk_size": 10},
     # Modèle des agents : default = celui de leur fichier (opus). auditors couvre aussi le cartographe.
     "models": {"auditors": "default", "verifier": "default"},
+    # agents = sous-agents spécialisés en parallèle ; solo = l'agent principal fait tout (économe).
+    "execution": "agents",
 }
+SOLO = "solo-auditor"
 
 
 # ----------------------------------------------------------------------------- utilitaires
@@ -114,6 +118,13 @@ def git(root, *args, check=False):
 
 def is_git(root):
     return git(root, "rev-parse", "--is-inside-work-tree").strip() == "true"
+
+
+def project_root(path):
+    """Racine du dépôt git contenant `path` (git diff donne des chemins relatifs à elle), sinon `path` lui-même."""
+    root = Path(path).resolve()
+    top = git(root, "rev-parse", "--show-toplevel").strip()
+    return Path(top).resolve() if top else root
 
 
 def glob_to_re(pattern):
@@ -165,6 +176,8 @@ def validate_config(cfg, source):
     for c in cfg["tools"].get("commands", []):
         if not isinstance(c, dict) or not c.get("name") or not c.get("cmd"):
             errors.append(f"tools.commands : {c} (attendu {{name, cmd, kind}})")
+    if cfg.get("execution") not in ("agents", "solo"):
+        errors.append("execution : agents | solo")
     for key, val in cfg.get("models", {}).items():
         if key not in ("auditors", "verifier") or val not in MODEL_CHOICES:
             errors.append(f"models.{key} : {val} (clés auditors | verifier, valeurs {' | '.join(MODEL_CHOICES)})")
@@ -490,8 +503,18 @@ def lock_path(root):
     return Path(root) / ".review-gate" / "state" / "audit.lock"
 
 
+def write_diff(root, scope, out):
+    """Diff du périmètre (hors exclus et secrets), prêt à lire : les agents n'ont pas besoin de git."""
+    paths = [f["path"] for f in scope["files"]] + scope["deleted"] + scope["renamed_from"]
+    paths = [p for p in paths if not SECRET_NAMES.search(p) or SECRET_OK.search(p)]
+    r = subprocess.run(["git", "--literal-pathspecs", "-C", str(root), "diff", "--no-ext-diff", "--no-color", "-M", scope["base"],
+                        "--", *paths], capture_output=True) if paths else None
+    out.write_bytes(r.stdout if r else b"")
+
+
 def cmd_start(a):
-    root = Path(a.root).resolve()
+    root = project_root(a.root)
+    a.paths = [os.path.join(Path(a.root).resolve(), p) for p in a.paths]  # relatifs au dossier courant
     if a.passes is not None and a.passes < 1:
         die("--passes doit être ≥ 1")
     if a.base and (a.paths or a.all):
@@ -528,6 +551,16 @@ def cmd_start(a):
     sets = check_sets(catalog, checks, kinds)
     regression = scope["mode"] == "diff" and (any(f["status"] in ("modified", "renamed") for f in scope["files"]) or bool(scope["deleted"]))
     passes = dict(cfg["passes"])
+    solo = a.solo or cfg["execution"] == "solo"
+    if solo:
+        # Un seul relecteur applique tous les contrôles ; une passe sans problème suffit à converger.
+        merged = {}
+        for agent, by_kind in sets.items():
+            for kind, ids in by_kind.items():
+                if agent != "regression-auditor" or regression:
+                    merged.setdefault(kind, []).extend(ids)
+        sets = {SOLO: merged}
+        passes["min"] = 1
     if a.quick:
         passes.update(min=1, max=1)
     if a.passes:
@@ -542,8 +575,10 @@ def cmd_start(a):
         "config": sha(json.dumps(raw, sort_keys=True), 16),
         "catalog": sha(json.dumps(checks, sort_keys=True), 16),
         "method": method_hash(),
+        "execution": "solo" if solo else "agents",
     }
     plan = {
+        "execution": "solo" if solo else "agents",
         "models": effective_models(cfg, a.model),
         "run_id": run.name,
         "root": str(root),
@@ -563,10 +598,16 @@ def cmd_start(a):
     }
     write_json(run / "plan.json", plan)
     write_json(run / "checks.json", {c["id"]: c for c in checks})
+    for agent, by_kind in sets.items():  # chaque auditeur ne lit que ses contrôles (moins de contexte)
+        ids = {i for v in by_kind.values() for i in v}
+        write_json(run / f"checks-{agent}.json", {c["id"]: c for c in checks if c["id"] in ids})
+    if scope["base"]:
+        write_diff(root, scope, run / "diff.patch")
     lp.parent.mkdir(parents=True, exist_ok=True)
     lp.write_text(f"{int(time.time())} {run.name}\n", encoding="utf-8")
 
     print(f"RUN_DIR={run}")
+    print(f"EXECUTION={plan['execution']}")
     print(f"MODELS auditors={plan['models']['auditors']} verifier={plan['models']['verifier']}")
     if cfg_warning:
         print(f"ATTENTION : {cfg_warning}")
@@ -584,7 +625,12 @@ def cmd_start(a):
     if scope["renamed_from"]:
         print(f"  renommés (anciens chemins à couvrir par la régression) : {', '.join(scope['renamed_from'])}")
     n_jobs = len(expected_jobs(plan))
-    print(f"Estimation : {n_jobs} agents par passe × {passes['min']} à {passes['max']} passes + cartographie + vérification")
+    if solo:
+        print(f"Estimation : aucun sous-agent · {n_jobs} lot(s) × {passes['min']} à {passes['max']} passes")
+        if n_jobs > 2:
+            print("ATTENTION : périmètre large pour --solo : la relecture perd en finesse. Audite par dossier ou sans --solo.")
+    else:
+        print(f"Estimation : {n_jobs} agents par passe × {passes['min']} à {passes['max']} passes + cartographie + vérification")
     if n_jobs > 40:
         print(f"ATTENTION : périmètre large ({n_jobs} agents par passe). Pour réduire : auditer par dossier, "
               "augmenter batching.max_files/max_lines, ou --quick.")
@@ -592,14 +638,14 @@ def cmd_start(a):
 
 
 def cmd_end(a):
-    lp = lock_path(Path(a.root).resolve())
+    lp = lock_path(project_root(a.root))
     if lp.exists():
         lp.unlink()
     print("Verrou d'audit retiré.")
 
 
 def cmd_lock(a):
-    lp = lock_path(Path(a.root).resolve())
+    lp = lock_path(project_root(a.root))
     lp.parent.mkdir(parents=True, exist_ok=True)
     lp.write_text(f"{int(time.time())} {a.reason}\n", encoding="utf-8")
     print("Verrou d'audit posé.")
@@ -648,8 +694,16 @@ def detect_tools(root, scope_files, cfg):
 def run_tool(cmd, root, timeout):
     """Lance un outil dans son propre groupe de processus : au délai, tout le groupe est tué
     (un serveur ou un watcher petit-enfant ne peut pas bloquer l'audit)."""
+    pycache = tempfile.mkdtemp(prefix="review-gate-pycache-")  # privé (0700) : pas de bytecode dans le projet
+    try:
+        return run_process(cmd, root, timeout, {"PYTHONPYCACHEPREFIX": pycache})
+    finally:
+        shutil.rmtree(pycache, ignore_errors=True)
+
+
+def run_process(cmd, root, timeout, extra_env):
     proc = subprocess.Popen(cmd, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                            start_new_session=True, env={**os.environ, "CI": "1", "NO_COLOR": "1", "FORCE_COLOR": "0"})
+                            start_new_session=True, env={**os.environ, "CI": "1", "NO_COLOR": "1", "FORCE_COLOR": "0", **extra_env})
     try:
         out, _ = proc.communicate(timeout=timeout)
         return proc.returncode, out
@@ -837,7 +891,9 @@ def validate_agent_output(data, plan, checks, path, name_parts=None):
             got.add((file, check))
             st = str(st)
             if st == "finding":
-                if (file, check) not in finding_pairs:
+                # Une régression (REG-*) se rapporte sur l'appelant cassé, pas sur le fichier modifié qui la cause.
+                elsewhere = check.startswith("REG-") and any(c == check for _, c in finding_pairs)
+                if (file, check) not in finding_pairs and not elsewhere:
                     errors.append(f"{path} : {file} × {check} marqué « finding » sans problème correspondant")
             elif st.startswith("na"):
                 if not NA_RE.match(st):
@@ -907,7 +963,10 @@ def expected_jobs(plan):
         for b in plan["batches"]:
             if expected_pairs(plan, agent, b["id"]):
                 jobs.append((agent, b["id"]))
-    if plan["regression"]:
+    if plan.get("execution") == "solo":
+        if not plan["batches"]:  # suppressions seules : pas de lot, mais les appelants restent à contrôler
+            jobs.append((SOLO, "ALL"))
+    elif plan["regression"]:
         jobs.append(("regression-auditor", "ALL"))
     return jobs
 
@@ -916,6 +975,10 @@ def print_jobs(plan, pass_no, only=None):
     strategy = STRATEGIES.get(pass_no, "C")
     for agent, batch in expected_jobs(plan):
         if only is not None and (agent, batch) not in only:
+            continue
+        if agent == SOLO:
+            print(f"SOLO_JOB BATCH={batch} PASS={pass_no} STRATEGY={strategy} "
+                  f"OUTPUT={Path(plan['run_dir']) / 'findings' / f'p{pass_no}-{agent}-{batch}.json'}")
             continue
         print(f"JOB agent=review-gate:{agent} BATCH={batch} PASS={pass_no} STRATEGY={strategy} "
               f"OUTPUT={Path(plan['run_dir']) / 'findings' / f'p{pass_no}-{agent}-{batch}.json'}{model_tag(plan, 'auditors')}")
@@ -1454,7 +1517,7 @@ def render_report(r, plan):
 # ----------------------------------------------------------------------------- dernier audit
 
 def cmd_latest(a):
-    runs = sorted((Path(a.root).resolve() / ".review-gate" / "runs").glob("*/report.json"))
+    runs = sorted((project_root(a.root) / ".review-gate" / "runs").glob("*/report.json"))
     if not runs:
         die("aucun audit terminé dans .review-gate/runs/ : lance d'abord /review-gate:audit", 3)
     print(f"RUN_DIR={runs[-1].parent}")
@@ -1520,6 +1583,7 @@ def cmd_fix_start(a):
     excluded = [f["id"] for f in report["findings"] if f["id"] not in state["selected"]]
     if excluded:
         print(f"Non sélectionnés (ne pas corriger) : {', '.join(excluded)}")
+    print(f"EXECUTION={plan.get('execution', 'agents')}")
     print(f"SELECTED={fixdir / 'selected.json'}")
     print(f"FIX_DIR={fixdir}")
 
@@ -1564,7 +1628,11 @@ def cmd_fix_plan(a):
     if not changed:
         die("aucun fichier modifié depuis l'instantané : rien à vérifier", 3)
     quoted = " ".join(shlex.quote(f) for f in changed)
-    diff_cmd = f"git diff {state['git_snapshot']} -- {quoted}" if state["git_snapshot"] else \
+    git_c = f"git -C {shlex.quote(str(root))}"
+    # git diff <instantané> ignore les fichiers non suivis : leur contenu est ajouté explicitement.
+    others = set(git_z(root, "ls-files", "--others", "--exclude-standard")) if state["git_snapshot"] else set()
+    new_files = "".join(f" ; {git_c} diff --no-index -- /dev/null {shlex.quote(f)}" for f in changed if f in others)
+    diff_cmd = f"{git_c} diff {state['git_snapshot']} -- {quoted}{new_files}" if state["git_snapshot"] else \
         f"diff -ru {shlex.quote(str(run / 'fix' / 'snapshot'))} {shlex.quote(str(root))}   # fichiers : {quoted}"
     selected = [f for f in report["findings"] if f["id"] in state["selected"] and f["id"] not in state["declined"]]
     carried = [c for c in state["carried"] if c["id"] not in state["declined"]]
@@ -1662,7 +1730,7 @@ def cmd_fix_finalize(a):
 # ----------------------------------------------------------------------------- init
 
 def cmd_init(a):
-    root = Path(a.root).resolve()
+    root = project_root(a.root)
     rg = root / ".review-gate"
     rg.mkdir(exist_ok=True)
     cfg_path = rg / "config.json"
@@ -1682,6 +1750,7 @@ def cmd_init(a):
         if not matches(f, DEFAULT_EXCLUDE + cfg["scope"].get("exclude", [])):
             kinds.setdefault(classify(f, cfg), []).append(f)
     tools, notes = detect_tools(root, files[:2000], cfg)
+    print(f"ROOT={root}")
     print("Créés : " + (", ".join(created) or "rien (déjà présents)"))
     print("Classement automatique des fichiers (à corriger via « layers » si faux) :")
     for k in sorted(kinds):
@@ -1699,7 +1768,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     root_default = os.environ.get("CLAUDE_PROJECT_DIR", ".")
     s = sub.add_parser("start"); s.add_argument("--root", default=root_default)
-    s.add_argument("--base"); s.add_argument("--all", action="store_true"); s.add_argument("--quick", action="store_true")
+    s.add_argument("--base"); s.add_argument("--all", action="store_true"); s.add_argument("--quick", action="store_true"); s.add_argument("--solo", action="store_true")
     s.add_argument("--passes", type=int); s.add_argument("--model", choices=MODEL_CHOICES[1:]); s.add_argument("--focus"); s.add_argument("--label"); s.add_argument("paths", nargs="*")
     s.set_defaults(fn=cmd_start)
     s = sub.add_parser("tools"); s.add_argument("run"); s.add_argument("--phase", default="audit", choices=["audit", "fix"]); s.set_defaults(fn=cmd_tools)

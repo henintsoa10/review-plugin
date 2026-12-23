@@ -53,7 +53,7 @@ Prérequis : Claude Code, `git`, `python3` (≥ 3.8, bibliothèque standard seul
 ### Depuis GitHub (recommandé : identique sur tous les PC)
 
 ```bash
-claude plugin marketplace add <compte>/review-gate      # dépôt GitHub de ce plugin
+claude plugin marketplace add henintsoa10/review-plugin      # dépôt GitHub de ce plugin
 claude plugin install review-gate@henintsoa-review-gate
 ```
 
@@ -74,7 +74,7 @@ claude plugin install review-gate@henintsoa-review-gate
    ```json
    {
      "extraKnownMarketplaces": {
-       "henintsoa-review-gate": { "source": { "source": "github", "repo": "<compte>/review-gate" } }
+       "henintsoa-review-gate": { "source": { "source": "github", "repo": "henintsoa10/review-plugin" } }
      },
      "enabledPlugins": { "review-gate@henintsoa-review-gate": true }
    }
@@ -90,6 +90,7 @@ claude plugin install review-gate@henintsoa-review-gate
 /review-gate:audit --base develop          # par rapport à une autre branche
 /review-gate:audit src/billing app/Http    # dossiers ou fichiers précis (aussi hors git)
 /review-gate:audit --all                   # tout le projet
+/review-gate:audit --solo                  # sans aucun sous-agent : économe, pour un petit changement
 /review-gate:audit --quick                 # une seule passe (plus rapide, moins exhaustif)
 /review-gate:audit --passes 3 paiements Stripe et droits d'accès   # nb minimal de passes + points d'attention
 
@@ -137,6 +138,7 @@ L'audit ne modifie **jamais** le projet : un hook (`scripts/guard.py`) bloque to
 | `report.preexisting` | `separate` (section à part), `inline`, `hide` | separate |
 | `project_rules` | contrôles propres au projet : `{"id": "PRJ-BIL-31", "agent": "security-auditor", "title": "…", "look_for": "…", "severity": "critical", "applies": ["backend"]}` | `[]` |
 | `tools` | `auto`, `run_tests`, `timeout`, `commands: [{"name", "kind", "cmd"}]` | auto, false, 300 |
+| `execution` | `agents` (auditeurs spécialisés en parallèle) ou `solo` (agent principal seul ; vérification moins indépendante) | agents |
 | `verification.chunk_size` | candidats par vérificateur | 10 |
 
 Une préférence d'équipe (« pas de remarques de traduction », « que les vrais bugs ») ne
@@ -175,7 +177,7 @@ Usage conseillé : Sonnet au quotidien, Opus (défaut) pour l'audit avant fusion
 ## Développement
 
 ```bash
-bash tests/run.sh                      # moteur et garde, sans LLM (116 tests)
+bash tests/run.sh                      # moteur et garde, sans LLM (161 tests)
 claude plugin validate . --strict      # manifeste, skills, agents
 bash evals/run.sh express defects 3    # banc réel : rappel, faux positifs, stabilité (coûteux)
 ```
